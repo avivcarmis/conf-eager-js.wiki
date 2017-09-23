@@ -82,7 +82,7 @@ class ConfEagerMySQLSource extends ConfEagerSource {
                 database: __this.database
             });
             connection.connect();
-            connection.query('SELECT * AS config', (error: any, results: {[key: string]: string}[]) => {
+            connection.query('SELECT * FROM config', (error: any, results: {[key: string]: string}[]) => {
                 if (error) {
                     reject(error);
                 }
