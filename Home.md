@@ -1,10 +1,10 @@
 # ConfEagerJS Documentation
 
-[![ConfEagerJs Build Status at Travis CI](https://api.travis-ci.org/avivcarmis/conf-eager-js.svg?branch=master)]("https://api.travis-ci.org/avivcarmis/conf-eager-js.svg?branch=master")
+[![ConfEagerJS Build Status at Travis CI](https://api.travis-ci.org/avivcarmis/conf-eager-js.svg?branch=master)]("https://api.travis-ci.org/avivcarmis/conf-eager-js.svg?branch=master")
 
 ConfEagerJS is an eager, strongly-typed configuration library for JavaScript, designed to maximize runtime safety, while maintaining lightweight, easy integration and dynamic nature.
 
-> Note that this page contains code snippets mostly written in TypeScript. The reason for that is the fact that it better demonstrates the power of ConfEagerJS due to strong typing, and provide a simpler interface to declare class properties. Most of the code snippets contain pure JavaScript and should be easily undestood by a JavaScript developer. For those who are familiar with Object Oriented Programing but not familiar with TypeScript, you'll mainly see class properties with a `readonly` modifier, this means that this property is `public` and unmodifiable. Reading a bit about TypeScript is warmly encouraged.
+> Note that this page contains code snippets mostly written in TypeScript. The reason for that is the fact that it better demonstrates the power of ConfEagerJS due to strong typing, and provide a simpler interface to declare class properties. Most of the code snippets contain pure JavaScript and should be easily understood by a JavaScript developer. For those who are familiar with Object Oriented Programming but not familiar with TypeScript, you'll mainly see class properties with a `readonly` modifier, this means that this property is `public` and unmodifiable. Reading a bit about TypeScript is warmly encouraged.
 
 ## Getting Started
 
@@ -34,7 +34,7 @@ const localConfiguration = new LocalConfiguration();
 source.bind(localConfiguration);
 ```
 
-This will look for properties named `enableLogs` and `logDirectory` in the environment variables, if one of them is not found, it will throw a `MissingPropertiesError`. Then it maps the extracted values into types `boolean` and `string`, if one of them fails to parse due to illegal value, it will throw a `IllegalPropertyValueError`. Then it binds the `localConfiguration` instance to the source; This means that if the source changes, the in-memory values of `localConfiguration` properties gets immediately updated. This is not usful in this case of environment variables, but may very well be useful when using files as sources, or any other source that may get live updates.
+This will look for properties named `enableLogs` and `logDirectory` in the environment variables, if one of them is not found, it will throw a `MissingPropertiesError`. Then it maps the extracted values into types `boolean` and `string`, if one of them fails to parse due to illegal value, it will throw a `IllegalPropertyValueError`. Then it binds the `localConfiguration` instance to the source; This means that if the source changes, the in-memory values of `localConfiguration` properties gets immediately updated. This is not useful in this case of environment variables, but may very well be useful when using files as sources, or any other source that may get live updates.
 
 Then in order to read the configuration:
 
@@ -74,7 +74,7 @@ class ConfEagerMySQLSource extends ConfEagerSource {
     load() {
         setInterval(() => this.load, this.refreshInterval);
         const __this = this;
-        return new Promise<void>((resolve, rej) => {
+        return new Promise<void>((resolve, reject) => {
             const connection = mysql.createConnection({
                 host: __this.host,
                 user: __this.user,
@@ -84,7 +84,7 @@ class ConfEagerMySQLSource extends ConfEagerSource {
             connection.connect();
             connection.query('SELECT * AS config', (error: any, results: {[key: string]: string}[]) => {
                 if (error) {
-                    rej(error);
+                    reject(error);
                 }
                 else {
                     for (const result of results) {
@@ -240,7 +240,7 @@ class ConfEagerCustomSource extends ConfEagerSource {
 This is a dummy source which return the value `"value"` for every property name. This way, it's very simple to connect to any local or remove data source and retrieve all it's values. Then, when `get` method is called, return the matching value, or `null` if no value is found.
 A MySQL source implementation example [can be found above](#customization "can be found above").
 
-> Note that the `get(path: string[]): string | null | undefined` method receive an array of strings as the requested path, this exists to supprt data sources that may contain nested properties (for example, `yaml` or `json` files), in such a case we may want to use a utility function `ConfEagerSources.extractPath(data: any, path: string[]): string | null` to walk the requested path and extract the value, or null if the path cannot be found. In a case when we implement a source that does not support nested properties, like the above example, we can simply assume that the path array contains exactly one value, otherwise the `get` execution should fail to return a valid value and ConfEagerJS should detect it and show a proper error message.
+> Note that the `get(path: string[]): string | null | undefined` method receive an array of strings as the requested path, this exists to support data sources that may contain nested properties (for example, `yaml` or `json` files), in such a case we may want to use a utility function `ConfEagerSources.extractPath(data: any, path: string[]): string | null` to walk the requested path and extract the value, or null if the path cannot be found. In a case when we implement a source that does not support nested properties, like the above example, we can simply assume that the path array contains exactly one value, otherwise the `get` execution should fail to return a valid value and ConfEagerJS should detect it and show a proper error message.
 
 ###### Updating Data
 Configuration sources support live updating of data, and this is up for the implementer to manage.
