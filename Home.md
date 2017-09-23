@@ -4,6 +4,8 @@
 
 ConfEagerJS is an eager, strongly-typed configuration library for JavaScript, designed to maximize runtime safety, while maintaining lightweight, easy integration and dynamic nature.
 
+> Note that this page contains code snippets mostly written in TypeScript. The reason for that is the fact that it better demonstrates the power of ConfEagerJS due to strong typing, and provide a simpler interface to declare class properties. Most of the code snippets contain pure JavaScript and should be easily undestood by a JavaScript developer. For those who are familiar with Object Oriented Programing but not familiar with TypeScript, you'll mainly see class properties with a `readonly` modifier, this means that this property is `public` and unmodifiable. Reading a bit about TypeScript is warmly encouraged.
+
 ## Getting Started
 
 ### The Main Entities
@@ -43,9 +45,9 @@ const logDirectory = localConfiguration.logDirectory.get(); // returns a boolean
 
 Few notes before moving on:
 - Note the hierarchy of the main 3 entities:
-	- We declare a Configuration Class (which inherits `ConfEager`)
-		- A configuration class contains Configuration Property properties (which inherit `ConfProperty`)
-	- Then we use a Configuration Source (which inherits `ConfEagerSource`) to bind and populate the configuration class instance.
+    - We declare a Configuration Class (which inherits `ConfEager`)
+        - A configuration class contains Configuration Property properties (which inherit `ConfProperty`)
+    - Then we use a Configuration Source (which inherits `ConfEagerSource`) to bind and populate the configuration class instance.
 - Property names may be overridden (e.g. field `enableLogs` may be read from property named `enable_logs`), [More on that in ConfEagerProperty section](#property-keys "More on that in ConfEagerProperty section").
 - Properties are required by default, but may be optional. [More on that in ConfEagerProperty section](#required-vs-optional-properties "More on that in ConfEagerProperty section").
 - Many other out-of-the-box property types are available, but also may easily be created. [More on that in ConfEagerProperty section](#out-of-the-box-property-types "More on that in ConfEagerProperty section").
@@ -177,92 +179,68 @@ At this point, the source will be scanned for a property named `ENABLE_LOGS`, an
 
 ###### Property Types
 Property values are extracted from the source as strings. The responsibility of parsing this string to the actual property value lies upon the `ConfEagerPropery`. For instance, if we have a `boolean` property, then valid values of the extracted string may be `"true"`, `"false"`, `"0"` or `"1"`. Any other case should not be accepted. This is done through the `ConfEagerPropery` `map(value: string): T` method.
-This means that we can actually create a property class for any type we want. For example, easily implement a `URL` property:
+This means that we can actually create a property class for any type we want. For example, we can easily implement a `Date` property:
 
 ```typescript
-class URLProperty extends ConfEagerProperty<string> {
+class DateProperty extends ConfEagerProperty<Date> {
 
-    @Override
-    protected URL map(String value) throws Exception {
-        return new URL(value);
+    protected map(value: string): Date {
+        const result = new Date(value);
+        if (isNaN(result.getTime())) {
+            throw new IllegalPropertyValueError("date", value);
+        }
+        return result;
     }
 
 }
 ```
 Now when we do:
-```java
-public class Configuration extends ConfEager {
-    public final ConfEagerPropertyURL someURL = new ConfEagerPropertyURL();
+```typescript
+class Configuration extends ConfEager {
+    readonly date = new DateProperty();
 }
 ```
-and then bind this configuration to a source, we actually validate the `someURL` property to be a valid URL, then we can read it's value using `configuration.someURL.get();`.
+and when we bind this configuration to a source, we actually validate the `date` property to exist and contain a valid date value. Then we can the resulted `Date` object using `configuration.date.get();`.
 
-This way we may implement any property type we want, and parse them in any way we want.
+This way we may implement any property type we want, and parse them in any way we want. 
 
-Note that in order to support optional properties and explicit property keys, we need to inherit all of `ConfEagerProperty` constructors:
+> Note that we must validate the object and not return null or any other invalid values.
 
-```java
-public class ConfEagerPropertyURL extends ConfEagerProperty<URL> {
-
-    public ConfEagerPropertyURL(ConfEager.DefaultValue<URL> defaultValue, ConfEager.PropertyName propertyName) {
-        super(defaultValue, propertyName);
-    }
-
-    public ConfEagerPropertyURL(ConfEager.PropertyName propertyName, ConfEager.DefaultValue<URL> defaultValue) {
-        super(propertyName, defaultValue);
-    }
-
-    public ConfEagerPropertyURL(ConfEager.PropertyName propertyName) {
-        super(propertyName);
-    }
-
-    public ConfEagerPropertyURL(ConfEager.DefaultValue<URL> defaultValue) {
-        super(defaultValue);
-    }
-
-    public ConfEagerPropertyURL() {}
-
-    @Override
-    protected URL map(String value) throws Exception {
-        return new URL(value);
-    }
-
-}
-```
 ###### Out-of-the-Box Property Types
-ConfEager provides out-of-the-box property types for all Java primitives (`boolean`, `double`, `float`, `int`, `long`) and their arrays (`boolean[]`, `double[]`, `float[]`, `int[]`, `long[]`), `String` and `String[]` and for any `enum`.
-All of those are available under `ConfEagerProperty*`.
+ConfEagerJS provides out-of-the-box property types for `boolean`, `number`, `string`, `boolean[]`, `number[]`, `string[]`, any TypeScript `enum` and `enum[]`.
+All of those are available under `ConfEagerProperties` namespace.
 
 To use enums we can do:
-```java
-public class Configuration extends ConfEager {
-    public final ConfEagerPropertyEnum<Example> example = new ConfEagerPropertyEnum<>(Example.class, false);
-    public enum Example {
-        VALUE1, VALUE2
-    }
+```typescript
+enum Example {
+    VALUE1, VALUE2
+}
+class Configuration extends ConfEager {
+    readonly example = new ConfEagerProperties.Enum(Example);
 }
 ```
 
-Note the `false` value on the constructor call which denotes whether or not to enforce case sensitivity on the extracted value.
+> Note that `Enum` constructor supports a second, optional, boolean parameter `caseSensitive`, which determines whether or not to enforce case sensitivity on the extracted value, which defaults to `false`. So in order to restrict case sensitivity, pass `true` as the second constructor parameter.
 
 ### Configuration Source
 A ConfEager configuration source is denoted by the class `ConfEagerSource`. The purpose of this class is to connect to a data source and to populate the data into the configuration class properties.
 
-To implement a custom configuration source, one must implement a single method `String getValueOrNull(String propertyName)`:
+To implement a custom configuration source, one must implement a single method `get(path: string[]): string | null | undefined`:
 
-```java
-public class ConfEagerCustomSource extends ConfEagerSource {
+```typescript
+class ConfEagerCustomSource extends ConfEagerSource {
 
-    @Override
-    public String getValueOrNull(String propertyName) {
+    protected get(path: string[]): string | null | undefined {
         return "value";
     }
 
 }
 ```
 
-This is a dummy source which return the value `"value"` for every property name. This way, it's very simple to connect to any local or remove data source and retrieve all it's values. Then, when `getValueOrNull` is called, return the matching value, or `null` if no value is found.
+This is a dummy source which return the value `"value"` for every property name. This way, it's very simple to connect to any local or remove data source and retrieve all it's values. Then, when `get` method is called, return the matching value, or `null` if no value is found.
 A MySQL source implementation example [can be found above](#customization "can be found above").
+
+> Note that the `get(path: string[]): string | null | undefined` method receive an array of strings as the requested path, this exists to supprt data sources that may contain nested properties (for example, `yaml` or `json` files), in such a case we may want to use a utility function `ConfEagerSources.extractPath(data: any, path: string[]): string | null` to walk the requested path and extract the value, or null if the path cannot be found. In a case when we implement a source that does not support nested properties, like the above example, we can simply assume that the path array contains exactly one value, otherwise the `get` execution should fail to return a valid value and ConfEagerJS should detect it and show a proper error message.
 
 ###### Updating Data
 Configuration sources support live updating of data, and this is up for the implementer to manage.
@@ -270,25 +248,25 @@ Upon the updating of data, the inherited `notifyUpdate()` method must be called 
 
 For example, if we want to use a pub/sub client which provides a `registerForUpdates()` method, we can do:
 
-```java
-public class ConfEagerCustomSource extends ConfEagerSource {
+```typescript
+class ConfEagerCustomSource extends ConfEagerSource {
 
-    private Map<String, String> data;
+    private readonly _data: {[key: string]: string};
 
-    private Client client;
+    private readonly _client: Client;
 
-    public ConfEagerCustomSource() {
-        client = ...
-        data = client.getData();
-        client.registerForUpdates(() -> {
-            data = client.getData();
-            this.notifyUpdate();
+    constructor() {
+        this._client = ...
+        this._data = client.getData();
+        const __this = this;
+        this._client.registerForUpdates(() => {
+            __this._data = __this._client.getData();
+            __this..notifyUpdate();
         });
     }
 
-    @Override
-    public String getValueOrNull(String propertyName) {
-        return data.get(propertyName);
+    protected get(path: string[]): string | null | undefined {
+        return this._data[path[0]];
     }
 
 }
@@ -299,28 +277,24 @@ Note how we must first update the data, and then call the `notifyUpdate()` metho
 Similarly, we can implement a scheduled task to be executed at a constant interval, extract all data and the notify update.
 
 ###### Binding
-Once we've initialized all the data in the source, we may use the source to populate and bind any configuration class. This is done by calling either `<T extends ConfEager> T bind(Class<T> confEagerObjectClass)` or `void bind(ConfEager confEagerObject)` methods. For example:
+Once we've initialized all the data in the source, we may use the source to populate and bind any configuration class. This is done by calling `bind(confEagerObject: ConfEager)` method. For example:
 
-```java
-public class LocalConfiguration extends ConfEager {
-    public final ConfEagerPropertyBoolean enableLogs = new ConfEagerPropertyBoolean();
+```typescript
+class LocalConfiguration extends ConfEager {
+    readonly enableLogs = new ConfEagerProperties.Boolean();
 }
 ```
-and then either:
-```java
-LocalConfiguration localConfiguration = source.bind(LocalConfiguration.class);
-```
-or:
-
-```java
-LocalConfiguration localConfiguration = new LocalConfiguration();
+and then:
+```typescript
+const localConfiguration = new LocalConfiguration();
 source.bind(localConfiguration);
 ```
 
-The first method is the recommended one, but it may be used only in case where the `ConfEager` class has an empty constructor. In any other case, we must manually initialize it, and then use the second method.
-
 ###### Out-of-the-Box Configuration Sources
-ConfEager currently provides 3 out-of-the-box configuration sources:
-- `ConfEagerSourceSystemProperties.INSTANCE` which read data from the process System Properties.
-- `ConfEagerSourceEnvironmentVariables.INSTANCE` which read data from the Environment Variables.
-- `ConfEagerSourceCombinator` which receive other sources, and chain them one after the other for each property, until it is found in either of them.
+ConfEagerJS provides the following out-of-the-box configuration sources:
+- `ConfEagerSources.JsonFile` which read data from `json` files and supports file watch to track file updates.
+- `ConfEagerSources.YamlFile` which read data from `yaml` files and supports file watch to track file updates.
+- `ConfEagerSources.PropertiesFile` which read data from `properties` files and supports file watch to track file updates.
+- `ConfEagerSources.EnvironmentVariables` which read data from the Environment Variables.
+- `ConfEagerSources.Combinator` which receive other sources, and chain them one after the other for each property, until it is found in either of them.
+- `ConfEagerSources.StubSource` which receive an object containing data and use it as it's source.
