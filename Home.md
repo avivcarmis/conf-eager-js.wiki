@@ -4,50 +4,48 @@
 
 ConfEagerJS is an eager, strongly-typed configuration library for JavaScript, designed to maximize runtime safety, while maintaining lightweight, easy integration and dynamic nature.
 
-> Note that this page contains code snippets mostly written in TypeScript. The reason for that is the fact that it better demonstrates the power of ConfEagerJS due to strong typing, and provide a simpler interface to declare class properties. Most of the code snippets contain pure JavaScript and should be easily understood by a JavaScript developer. For those who are familiar with Object Oriented Programming but not familiar with TypeScript, you'll mainly see class properties with a `readonly` modifier, this means that this property is `public` and unmodifiable. Reading a bit about TypeScript is warmly encouraged.
+> Comparability Note: ConfEagerJS uses Smoke Screen library to define and validate object schemas and types at runtime. This requires usage of EcmaScript decorators. While EcmaScript doesn't officially support decorators yet, the examples below are implemented in TypeScript, but may also be implemented in any other way that compiles decorators.
 
 ## Getting Started
 
-### The Main Entities
-ConfEagerJS library provides 3 main entities:
-- Configuration Class (`ConfEager`) which declare the properties we want to read into memory.
-- Configuration Property (`ConfEagerProperty`) which declares the actual name and type of each property.
-- Configuration Source (`ConfEagerSource`) which connects to a data source and populates the data into the configuration class properties.
+ConfEagerJS library provides 2 main capabilities: _defining strongly typed configuration object shcemas_, and then, _persistently consuming them_.
 
-To show this in action, let's start with super simple example in which we would like to read and validate 2 configuration properties from the environment variables.
+The first of which is done via [Smoke Screen library](https://www.npmjs.com/package/smoke-screen) interface. Quick examples may be found below, but further reading at the project page is recommended.
+
+The second part of persistently consuming the data is ConfEagerJS specialty. This is done via `ConfEagerSource` class. To show this in action, let's start with super simple example in which we would like to read and validate 2 configuration properties from the environment variables.
 
 First, let's define the properties we would like to read by declaring our Configuration Class, which contains the two Configuration Properties:
 
 ```typescript
-class LocalConfiguration extends ConfEager {
-    readonly enableLogs = new ConfEagerProperties.Boolean();
-    readonly logDirectory = new ConfEagerProperties.String();
+class LocalConfiguration {
+
+    @exposed({type: PropertyTypes.string})
+    readonly errorLogFile: string;
+
+    @exposed({type: PropertyTypes.string})
+    readonly outLogFile: string;
+
 }
 ```
 
-This declares the properties we would like to read, their type and their property names. Everything here is fully customizable, and we've used `boolean` and `string` out-of-the-box properties (more on that later).
+This declares the properties we would like to read, their type and their property names. Everything here is fully customizable, as we will see in a minute.
+
 Now in order to load them from the environment variables, we use the out-of-the-box EnvironmentVariables configuration source:
 
 ```typescript
 const source = new ConfEagerSources.EnvironmentVariables();
-const localConfiguration = new LocalConfiguration();
-source.bind(localConfiguration);
+const localConfiguration = source.create(LocalConfiguration);
 ```
 
-This will look for properties named `enableLogs` and `logDirectory` in the environment variables, if one of them is not found, it will throw a `MissingPropertiesError`. Then it maps the extracted values into types `boolean` and `string`, if one of them fails to parse due to illegal value, it will throw a `IllegalPropertyValueError`. Then it binds the `localConfiguration` instance to the source; This means that if the source changes, the in-memory values of `localConfiguration` properties gets immediately updated. This is not useful in this case of environment variables, but may very well be useful when using files as sources, or any other source that may get live updates.
+This will look for properties named `errorLogFile` and `outLogFile` in the environment variables, if one of them is not found, it will throw an Error. Then it validates each of their types to be a `string`, if one of them contains an illegal value, it will throw an Error. Lastly, it binds the `localConfiguration` instance to the source; This means that if the source changes, the in-memory values of `localConfiguration` properties gets immediately updated. This is not useful in this case of environment variables, but may very well be useful when using any other data source.
 
-Then in order to read the configuration:
+Finally, in order to read the configuration:
 
 ```typescript
-const enableLogs = localConfiguration.enableLogs.get(); // returns a string
-const logDirectory = localConfiguration.logDirectory.get(); // returns a boolean 
+localConfiguration.errorLogFile; // => string value bound to the property `errorLogFile` of the source
 ```
 
 Few notes before moving on:
-- Note the hierarchy of the main 3 entities:
-    - We declare a Configuration Class (which inherits `ConfEager`)
-        - A configuration class contains Configuration Property properties (which inherit `ConfProperty`)
-    - Then we use a Configuration Source (which inherits `ConfEagerSource`) to bind and populate the configuration class instance.
 - Property names may be overridden (e.g. field `enableLogs` may be read from property named `enable_logs`), [More on that in ConfEagerProperty section](#property-keys "More on that in ConfEagerProperty section").
 - Properties are required by default, but may be optional. [More on that in ConfEagerProperty section](#required-vs-optional-properties "More on that in ConfEagerProperty section").
 - Many other out-of-the-box property types are available, but also may easily be created. [More on that in ConfEagerProperty section](#out-of-the-box-property-types "More on that in ConfEagerProperty section").
