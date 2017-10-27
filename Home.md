@@ -116,6 +116,12 @@ class ConfEagerMySQLSource extends ConfEagerSource {
     }
 
 }
+
+// then we can use it like that:
+const source = new ConfEagerMySQLSource(30000, "localhost", "username", "password", "db");
+source.load().then(() => {
+    const conf = source.create(ConfigurationClass)
+});
 ```
 
 The same way, we may use any other source, such as Consul KV, ZooKeeper, Redis or any other local or remote source. Further more, this is just an example implementation of a MySQL source. In order to be simple, lightweight and customizable, ConfEagerJS is not shipped with an implementation of those data sources, but rather, aims to provide a simple interface for implementing those fixes for your project needs.
@@ -149,18 +155,8 @@ class ConfEagerCustomSource extends ConfEagerSource {
 Note how we must first update the data, and then call the `notifyUpdate()` method.
 
 ###### Binding
-Once we've initialized all the data in the source, we may use the source to populate and bind any configuration class. This is done by calling either  `bind(confEagerObject: ConfEager)` method. For example:
-
-```typescript
-class LocalConfiguration extends ConfEager {
-    readonly enableLogs = new ConfEagerProperties.Boolean();
-}
-```
-and then:
-```typescript
-const localConfiguration = new LocalConfiguration();
-source.bind(localConfiguration);
-```
+Once we've initialized all the data in the source, we may use the source to create and bind a configuration instance. A configuration instance is an instance of any class which specifies properties via Smoke Screen `@exposed` decorator. Binding an instance to a source, means that the instance properties are loaded with the source data, and that once the source data is updated, the instance fields are seamlessly updated immediately.
+A configuration source provides two methods for that end, `create<T>(configurationClass: Constructable<T>)` which takes a configuration class and returns a new instance which is bound to the source, and `bind(instance: any)`, which take an already instantiated configuration object, and just binds it to the source; This may be used when when an instance should be manually instantiated (for example when we want to pass parameters to the constructor).
 
 ###### Out-of-the-Box Configuration Sources
 ConfEagerJS provides the following out-of-the-box configuration sources:
@@ -170,29 +166,3 @@ ConfEagerJS provides the following out-of-the-box configuration sources:
 - `ConfEagerSources.EnvironmentVariables` which read data from the Environment Variables.
 - `ConfEagerSources.Combinator` which receive other sources, and chain them one after the other for each property, until it is found in either of them.
 - `ConfEagerSources.StubSource` which receive an object containing data and use it as it's source.
-
-
-
-
-
-
-
-. by default, ConfEagerJS provides `ConfEagerSource` implementations which read environment variables. In order to read configuration from MySQL, for example, we may use an implementation like this one:
-
-
-Then in order to use it we can do:
-
-```typescript
-const source = new ConfEagerMySQLSource(30000, "localhost", "username", "password", "db");
-const localConfiguration = new LocalConfiguration();
-source.load().then(() => source.bind(localConfiguration)});
-```
-
-Few notes before moving on:
-- The same way, we may use any other source, such as local files, Consul KV, ZooKeeper, Redis or any other local or remote source we like.
-- This is just an example implementation, it may be implemented using any other specific client and in any other way, as long as we fully initialize the data before calling `bind` method.
-- Note that the database information is needed to connect; This may be taken from some local configuration source, e.g. environment variables, local configuration file, etc. We just need to define another configuration class with some local configuration source, initialize it, and then use the resulted configuration to connect to the remote configuration source here. This actually is considered a good practice, in which we separate our local configuration (i.e. paths on current machine, machine identity, etc...) from cluster configuration (i.e. business logic parameters, or other configuration that relates to other nodes in the cluster).
-- Note that this implementation support updates using interval. A better implementation would involve some kind of mechanism to subscribe for updates. When we want to trigger an update for all bound configuration instances we may call the inherited `notifyUpdate()` method. [More on that in ConfEagerSource section](#updating-data "More on that in ConfEagerSource section").
-
-## In More Detail
-
